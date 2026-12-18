@@ -1,15 +1,23 @@
-"""LangChain 1.x support agent and store tool wrappers for QuickBasket."""
+"""LangChain 1.x support agent, store tools, and logging middleware for QuickBasket."""
 
 import json
 from pathlib import Path
-from typing import Any
+import time
+from typing import Any, Callable
 
 from langchain.agents import create_agent
+from langchain.agents.middleware import AgentMiddleware
+from langchain.agents.middleware.types import ToolCallRequest
 from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import tool
 from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.config import get_config
+from langgraph.types import Command
 
 from copilot.config import store_today
+from copilot.logs import log_event
 from copilot.store import Store
 
 TOOL_NAMES: list[str] = [
@@ -21,6 +29,119 @@ TOOL_NAMES: list[str] = [
 ]
 
 _POLICIES_PATH = Path(__file__).resolve().parent.parent / "data" / "policies.md"
+
+
+def _current_thread_id(runtime: Any = None) -> str | None:
+    """Extract the current LangGraph thread_id from config or runtime."""
+    try:
+        cfg = get_config()
+        tid = cfg.get("configurable", {}).get("thread_id")
+        if tid is not None:
+            return str(tid)
+    except Exception:
+        pass
+    if runtime is not None:
+        cfg = getattr(runtime, "config", None) or {}
+        tid = cfg.get("configurable", {}).get("thread_id")
+        if tid is not None:
+            return str(tid)
+    return None
+
+
+class _LoggingAndErrorMiddleware(AgentMiddleware):
+    """Log message_in, message_out, tool_call, and handle tool errors without crashing."""
+
+    def __init__(self, log_path: str | Path) -> None:
+        super().__init__()
+        self.log_path = log_path
+
+    def before_agent(self, state: Any, runtime: Any) -> dict[str, Any] | None:
+        """Log incoming customer message when an agent run starts."""
+        messages = state.get("messages", [])
+        last_user = next(
+            (m for m in reversed(messages) if isinstance(m, HumanMessage)),
+            None,
+        )
+        if last_user is not None:
+            text = str(last_user.content)
+            log_event(
+                self.log_path,
+                "message_in",
+                thread_id=_current_thread_id(runtime),
+                text=text,
+                chars=len(text),
+            )
+        return None
+
+    def wrap_tool_call(
+        self,
+        request: ToolCallRequest,
+        handler: Callable[[ToolCallRequest], ToolMessage | Command[Any]],
+    ) -> ToolMessage | Command[Any]:
+        """Log every tool call with timing and recover gracefully from tool exceptions."""
+        tool_call = request.tool_call
+        tool_name = str(tool_call.get("name", "unknown"))
+        tool_args = dict(tool_call.get("args") or {})
+        tool_call_id = str(tool_call.get("id", ""))
+        thread_id = _current_thread_id()
+
+        started = time.perf_counter()
+        try:
+            result = handler(request)
+            elapsed_ms = int((time.perf_counter() - started) * 1000)
+            log_event(
+                self.log_path,
+                "tool_call",
+                thread_id=thread_id,
+                tool=tool_name,
+                args=tool_args,
+                ok=True,
+                ms=elapsed_ms,
+            )
+            return result
+        except Exception as exc:
+            elapsed_ms = int((time.perf_counter() - started) * 1000)
+            log_event(
+                self.log_path,
+                "tool_call",
+                thread_id=thread_id,
+                tool=tool_name,
+                args=tool_args,
+                ok=False,
+                ms=elapsed_ms,
+            )
+            log_event(
+                self.log_path,
+                "error",
+                level="ERROR",
+                thread_id=thread_id,
+                where=tool_name,
+                error=str(exc),
+            )
+            return ToolMessage(
+                content=(
+                    f"Tool '{tool_name}' encountered an error ({exc}). "
+                    "Apologize politely to the customer and offer to create a support ticket."
+                ),
+                tool_call_id=tool_call_id,
+                name=tool_name,
+            )
+
+    def after_agent(self, state: Any, runtime: Any) -> dict[str, Any] | None:
+        """Log the final assistant reply at the end of the agent run."""
+        messages = state.get("messages", [])
+        last_ai = next(
+            (m for m in reversed(messages) if isinstance(m, AIMessage)),
+            None,
+        )
+        if last_ai is not None:
+            log_event(
+                self.log_path,
+                "message_out",
+                thread_id=_current_thread_id(runtime),
+                text=str(last_ai.content),
+            )
+        return None
 
 
 def _build_system_prompt(today: str) -> str:
@@ -126,13 +247,14 @@ def build_agent(
     log_path: str | Path = "logs/copilot.jsonl",
 ) -> Any:
     """Build and return the LangChain 1.x support copilot agent."""
-    _ = log_path  # Logging middleware is wired in Task 5.
     today = store._today.isoformat() if hasattr(store, "_today") else store_today()
+    saver = checkpointer if checkpointer is not None else InMemorySaver()
     tools = _make_tools(store)
     system_prompt = _build_system_prompt(today)
     return create_agent(
         model=model,
         tools=tools,
         system_prompt=system_prompt,
-        checkpointer=checkpointer,
+        middleware=[_LoggingAndErrorMiddleware(log_path=log_path)],
+        checkpointer=saver,
     )
