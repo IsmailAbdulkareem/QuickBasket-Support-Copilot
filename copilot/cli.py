@@ -14,6 +14,7 @@ from copilot.agent import build_agent
 from copilot.config import get_model
 from copilot.logs import log_event, summarize_logs
 from copilot.store import Store
+from copilot.triage import triage_message
 
 
 def _extract_reply_from_state(agent: Any, config: dict[str, Any], fallback: str) -> str:
@@ -218,11 +219,18 @@ def main(argv: list[str] | None = None) -> int:
     logs_parser.add_argument("--last", type=int, default=None)
     logs_parser.add_argument("--log-path", default="logs/copilot.jsonl")
 
+    triage_parser = subparsers.add_parser("triage", help="Classify a customer message")
+    triage_parser.add_argument("message", help="Customer message to triage")
+
     args = parser.parse_args(argv)
     if args.command == "chat":
         return run_chat(log_path=args.log_path)
     if args.command == "logs":
         return run_logs(log_path=args.log_path, last=args.last)
+    if args.command == "triage":
+        result = triage_message(args.message, get_model())
+        print(json.dumps(result.model_dump(), indent=2, ensure_ascii=False))
+        return 0
     return 1
 
 
