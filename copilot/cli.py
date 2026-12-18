@@ -8,10 +8,11 @@ from typing import Any, TextIO
 import uuid
 
 from langchain_core.messages import AIMessage
+from langgraph.types import Command
 
 from copilot.agent import build_agent
 from copilot.config import get_model
-from copilot.logs import summarize_logs
+from copilot.logs import log_event, summarize_logs
 from copilot.store import Store
 
 
@@ -28,23 +29,93 @@ def _extract_reply_from_state(agent: Any, config: dict[str, Any], fallback: str)
     return fallback
 
 
+def _run_stream_turn(
+    agent: Any,
+    stream_input: Any,
+    config: dict[str, Any],
+) -> tuple[str, list[Any]]:
+    """Stream one agent turn, printing tool steps and returning (reply, interrupts)."""
+    final_reply = ""
+    pending_interrupts: list[Any] = []
+    for chunk in agent.stream(stream_input, config=config, stream_mode="updates"):
+        if not isinstance(chunk, dict):
+            continue
+        if "__interrupt__" in chunk and chunk["__interrupt__"]:
+            pending_interrupts = list(chunk["__interrupt__"])
+            continue
+        for update in chunk.values():
+            if not isinstance(update, dict):
+                continue
+            for msg in update.get("messages", []):
+                if isinstance(msg, AIMessage):
+                    for tc in getattr(msg, "tool_calls", []) or []:
+                        print(f"...using {tc.get('name', 'tool')}", flush=True)
+                    if msg.content:
+                        final_reply = str(msg.content)
+    return final_reply, pending_interrupts
+
+
+def _prompt_staff_decisions(
+    interrupts: list[Any],
+    input_stream: TextIO,
+    interactive: bool,
+    log_path: str | Path,
+    thread_id: str,
+) -> list[dict[str, Any]]:
+    """Prompt staff to approve or reject pending tool calls and log each decision."""
+    decisions: list[dict[str, Any]] = []
+    for item in interrupts:
+        value = getattr(item, "value", item) or {}
+        action_requests = value.get("action_requests", []) if isinstance(value, dict) else []
+        for req in action_requests:
+            tool_name = str(req.get("name", "issue_refund"))
+            tool_args = req.get("args") or req.get("arguments") or {}
+            print(
+                f"Approval required for {tool_name}: {json.dumps(tool_args, ensure_ascii=False)}",
+                flush=True,
+            )
+            if interactive:
+                print("Decision (approve/reject): ", end="", flush=True)
+            raw_decision = input_stream.readline().strip().lower()
+            decision = "approve" if raw_decision == "approve" else "reject"
+
+            if interactive:
+                print("Reason: ", end="", flush=True)
+            reason = input_stream.readline().strip() or "No reason provided"
+
+            log_event(
+                log_path,
+                "approval",
+                thread_id=thread_id,
+                tool=tool_name,
+                decision=decision,
+                reason=reason,
+            )
+            if decision == "approve":
+                decisions.append({"type": "approve"})
+            else:
+                decisions.append({"type": "reject", "message": reason})
+    return decisions
+
+
 def run_chat(
     agent: Any = None,
     stdin: TextIO | None = None,
     log_path: str | Path = "logs/copilot.jsonl",
 ) -> int:
-    """Run the interactive terminal chat loop (R27)."""
+    """Run the interactive terminal chat loop (R27, G8)."""
     if agent is None:
         store = Store()
         model = get_model()
         agent = build_agent(model=model, store=store, log_path=log_path)
 
     input_stream = stdin if stdin is not None else sys.stdin
+    interactive = stdin is None
     thread_id = uuid.uuid4().hex[:8]
     print("QuickBasket Support Copilot. Type 'new' for a new chat or 'exit' to quit.")
 
     while True:
-        if stdin is None:
+        if interactive:
             print("You: ", end="", flush=True)
         raw = input_stream.readline()
         if raw == "":
@@ -62,23 +133,24 @@ def run_chat(
             continue
 
         config = {"configurable": {"thread_id": thread_id}}
-        final_reply = ""
-        for chunk in agent.stream(
+        final_reply, pending = _run_stream_turn(
+            agent,
             {"messages": [{"role": "user", "content": text}]},
-            config=config,
-            stream_mode="updates",
-        ):
-            if not isinstance(chunk, dict):
-                continue
-            for update in chunk.values():
-                if not isinstance(update, dict):
-                    continue
-                for msg in update.get("messages", []):
-                    if isinstance(msg, AIMessage):
-                        for tc in getattr(msg, "tool_calls", []) or []:
-                            print(f"...using {tc.get('name', 'tool')}", flush=True)
-                        if msg.content:
-                            final_reply = str(msg.content)
+            config,
+        )
+        while pending:
+            decisions = _prompt_staff_decisions(
+                pending,
+                input_stream=input_stream,
+                interactive=interactive,
+                log_path=log_path,
+                thread_id=thread_id,
+            )
+            final_reply, pending = _run_stream_turn(
+                agent,
+                Command(resume={"decisions": decisions}),
+                config,
+            )
 
         final_reply = _extract_reply_from_state(agent, config, final_reply)
         print(f"Copilot: {final_reply}")
