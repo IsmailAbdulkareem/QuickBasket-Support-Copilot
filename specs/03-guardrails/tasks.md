@@ -4,7 +4,7 @@
 
 > Each task takes 30 minutes or less. Write tests before code. Tick [x] only when the check passes.
 
-- [ ] 1 (G1–G10): Write failing guardrail unit tests (`test_G1a`–`test_G10a`) | Files: tests/test_guardrails.py | Done when: `uv run pytest tests/test_guardrails.py` runs and fails
+- [x] 1 (G1–G10): Write failing guardrail unit tests (`test_G1a`–`test_G10a`) | Files: tests/test_guardrails.py | Done when: `uv run pytest tests/test_guardrails.py` runs and fails
 - [ ] 2 (G1, G2): Implement `check_input(text)` and `REFUSAL_MESSAGE` | Files: copilot/safety.py | Done when: `uv run pytest tests/test_guardrails.py -k "G1a or G2a"` passes
 - [ ] 3 (G3–G6): Harden system prompt (G5) and add custom guardrail middleware (G3, G4, G6) | Files: copilot/agent.py | Done when: `uv run pytest tests/test_guardrails.py -k "G3a or G4a or G5a or G6a"` passes
 - [ ] 4 (G7–G10): Add built-in `PIIMiddleware`, `ModelCallLimitMiddleware`, `ToolCallLimitMiddleware`, and `HumanInTheLoopMiddleware` | Files: copilot/agent.py | Done when: `uv run pytest tests/test_guardrails.py` passes (all 12 tests)
