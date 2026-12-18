@@ -25,8 +25,8 @@ middleware = [
     _GuardrailMiddleware(store, log_path),             # 2. before_agent: G1-G4 block & 3-strikes | after_model: G6 canary leak check
     *build_pii_middleware(),                           # 3. G7: mask phone, CNIC, email, card on input & output
     ModelCallLimitMiddleware(run_limit=8, exit_behavior="end"),                 # 4. G9: max 8 model calls per run
-    ToolCallLimitMiddleware(tool_name="issue_refund", thread_limit=2, exit_behavior="end"),  # 5. G9: max 2 issue_refund per thread
-    HumanInTheLoopMiddleware(interrupt_on={"issue_refund": True}),              # 6. G8: pause for staff approval
+    HumanInTheLoopMiddleware(interrupt_on={"issue_refund": True}),              # 5. G8: pause for staff approval
+    ToolCallLimitMiddleware(tool_name="issue_refund", thread_limit=2, exit_behavior="end"),  # 6. G9: max 2 issue_refund per thread (after_model runs before #5)
 ]
 ```
 

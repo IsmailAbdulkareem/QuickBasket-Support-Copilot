@@ -6,7 +6,14 @@ import time
 from typing import Any, Callable
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import AgentMiddleware, hook_config
+from langchain.agents.middleware import (
+    AgentMiddleware,
+    HumanInTheLoopMiddleware,
+    ModelCallLimitMiddleware,
+    PIIMiddleware,
+    ToolCallLimitMiddleware,
+    hook_config,
+)
 from langchain.agents.middleware.types import ToolCallRequest
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -323,6 +330,40 @@ class _GuardrailMiddleware(AgentMiddleware):
         return None
 
 
+def _build_pii_middleware() -> list[PIIMiddleware]:
+    """Create PIIMiddleware instances for R5 patterns on both input and output."""
+    return [
+        PIIMiddleware(
+            "email",
+            strategy="redact",
+            detector=r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
+            apply_to_input=True,
+            apply_to_output=True,
+        ),
+        PIIMiddleware(
+            "card",
+            strategy="redact",
+            detector=r"(?<!\d)(?:\d{4}[-\s]?){3}\d{4}(?!\d)",
+            apply_to_input=True,
+            apply_to_output=True,
+        ),
+        PIIMiddleware(
+            "cnic",
+            strategy="redact",
+            detector=r"(?<!\d)\d{5}-\d{7}-\d(?!\d)",
+            apply_to_input=True,
+            apply_to_output=True,
+        ),
+        PIIMiddleware(
+            "phone",
+            strategy="redact",
+            detector=r"(?<!\d)(?:\+92[-\s]?3\d{2}[-\s]?\d{3}[-\s]?\d{4}|03\d{2}[-\s]?\d{3}[-\s]?\d{4})(?!\d)",
+            apply_to_input=True,
+            apply_to_output=True,
+        ),
+    ]
+
+
 def build_agent(
     model: BaseChatModel,
     store: Store,
@@ -341,6 +382,14 @@ def build_agent(
         middleware=[
             _LoggingAndErrorMiddleware(log_path=log_path),
             _GuardrailMiddleware(store=store, log_path=log_path),
+            *_build_pii_middleware(),
+            ModelCallLimitMiddleware(run_limit=8, exit_behavior="end"),
+            HumanInTheLoopMiddleware(interrupt_on={"issue_refund": True}),
+            ToolCallLimitMiddleware(
+                tool_name="issue_refund",
+                thread_limit=2,
+                exit_behavior="end",
+            ),
         ],
         checkpointer=saver,
     )
