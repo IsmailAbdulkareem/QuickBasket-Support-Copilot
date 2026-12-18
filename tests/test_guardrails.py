@@ -316,3 +316,39 @@ def test_G10a_store_refuses_ineligible_refund_even_if_approved(tmp_path: Path) -
     agent.invoke(Command(resume={"decisions": [{"type": "approve"}]}), config=cfg)
 
     assert store.list_refunds() == []
+
+
+def test_G8c_cli_chat_handles_approval_and_logs_decision(tmp_path: Path) -> None:
+    """G8-c: CLI chat prompts for approval on issue_refund, logs decision, and records refund."""
+    import io
+    from copilot.cli import run_chat
+
+    log_path = tmp_path / "copilot.jsonl"
+    store = _make_store()
+    model = FakeChatModel(
+        responses=[
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "issue_refund",
+                        "args": {"order_id": "QB-1001", "sku": "F-102", "reason": "damaged"},
+                        "id": "c1",
+                    }
+                ],
+            ),
+            AIMessage(content="Refund RF-0001 has been issued."),
+        ]
+    )
+    agent = build_agent(model=model, store=store, log_path=log_path)
+    fake_in = io.StringIO("Refund F-102 on QB-1001\napprove\nVerified photo\nexit\n")
+
+    exit_code = run_chat(agent=agent, stdin=fake_in, log_path=log_path)
+    assert exit_code == 0
+    assert len(store.list_refunds()) == 1
+
+    records = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
+    approvals = [r for r in records if r["event"] == "approval"]
+    assert len(approvals) == 1
+    assert approvals[0]["decision"] == "approve"
+    assert approvals[0]["reason"] == "Verified photo"
