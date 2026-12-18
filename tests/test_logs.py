@@ -109,7 +109,7 @@ def test_L5a_agent_logs_tool_call_with_masked_args_ok_and_ms(tmp_path: Path) -> 
                 content="",
                 tool_calls=[{"name": "get_order", "args": {"order_id": "QB-1001"}, "id": "call_1"}],
             ),
-            "Your order QB-1001 was delivered on 2026-12-20.",
+            AIMessage(content="Your order QB-1001 was delivered on 2026-12-20."),
         ]
     )
     agent = build_agent(model=model, store=store, log_path=log_path)

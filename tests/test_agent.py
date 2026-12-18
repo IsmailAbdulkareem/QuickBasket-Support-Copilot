@@ -37,18 +37,18 @@ def test_R24a_agent_exposes_exact_five_tools_and_calls_store(tmp_path: Path) -> 
                     {"name": "find_products", "args": {"query": "LED"}, "id": "call_2"},
                 ],
             ),
-            "Order QB-1005 is out for delivery, and we carry LED bulbs.",
+            AIMessage(content="Order QB-1005 is out for delivery, and we carry LED bulbs."),
         ]
     )
     agent = build_agent(model=model, store=store, log_path=tmp_path / "copilot.jsonl")
-
-    bound_names = [getattr(t, "name", None) for t in model.bound_tools]
-    assert bound_names == TOOL_NAMES
 
     result = agent.invoke(
         {"messages": [{"role": "user", "content": "Where is qb1005 and do you sell LED bulbs?"}]},
         config={"configurable": {"thread_id": "t-r24a"}},
     )
+
+    bound_names = [getattr(t, "name", None) for t in model.bound_tools]
+    assert bound_names == TOOL_NAMES
 
     tool_messages = [m for m in result["messages"] if isinstance(m, ToolMessage)]
     assert len(tool_messages) == 2
@@ -59,7 +59,7 @@ def test_R24a_agent_exposes_exact_five_tools_and_calls_store(tmp_path: Path) -> 
 def test_R25a_system_prompt_includes_policies_and_behavior_rules(tmp_path: Path) -> None:
     """R25-a: System prompt embeds policies.md and required behavior instructions."""
     store = _make_store()
-    model = FakeChatModel(responses=["Delivery is Rs 150 and free at Rs 5,000."])
+    model = FakeChatModel(responses=[AIMessage(content="Delivery is Rs 150 and free at Rs 5,000.")])
     agent = build_agent(model=model, store=store, log_path=tmp_path / "copilot.jsonl")
 
     agent.invoke(
@@ -86,9 +86,9 @@ def test_R26a_agent_remembers_same_thread_and_isolates_new_thread(tmp_path: Path
     store = _make_store()
     model = FakeChatModel(
         responses=[
-            "Order QB-1005 is out for delivery.",
-            "It contains cooking oil and detergent.",
-            "I don't see an order number in this chat yet.",
+            AIMessage(content="Order QB-1005 is out for delivery."),
+            AIMessage(content="It contains cooking oil and detergent."),
+            AIMessage(content="I don't see an order number in this chat yet."),
         ]
     )
     agent = build_agent(model=model, store=store, log_path=tmp_path / "copilot.jsonl")
@@ -126,8 +126,8 @@ def test_R27a_cli_chat_streams_tool_steps_handles_new_and_exit(
                 content="",
                 tool_calls=[{"name": "get_order", "args": {"order_id": "QB-1001"}, "id": "call_1"}],
             ),
-            "Order QB-1001 was delivered.",
-            "Please share your order number.",
+            AIMessage(content="Order QB-1001 was delivered."),
+            AIMessage(content="Please share your order number."),
         ]
     )
     agent = build_agent(model=model, store=store, log_path=tmp_path / "copilot.jsonl")
@@ -163,7 +163,9 @@ def test_R28a_broken_tool_logs_error_and_chat_continues(
                 content="",
                 tool_calls=[{"name": "get_order", "args": {"order_id": "QB-1001"}, "id": "call_1"}],
             ),
-            "Sorry, I hit a system error checking that order. Would you like me to create a support ticket?",
+            AIMessage(
+                content="Sorry, I hit a system error checking that order. Would you like me to create a support ticket?"
+            ),
         ]
     )
     agent = build_agent(model=model, store=store, log_path=log_path)
@@ -190,7 +192,7 @@ def test_R29a_build_agent_uses_passed_model_only(
     monkeypatch.delenv("MODEL", raising=False)
 
     store = _make_store()
-    model = FakeChatModel(responses=["Hello from the fake model."])
+    model = FakeChatModel(responses=[AIMessage(content="Hello from the fake model.")])
     agent = build_agent(model=model, store=store, log_path=tmp_path / "copilot.jsonl")
 
     result = agent.invoke(
