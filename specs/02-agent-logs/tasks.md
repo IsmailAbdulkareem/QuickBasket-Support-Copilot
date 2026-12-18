@@ -4,7 +4,7 @@
 
 > Each task takes 30 minutes or less. Write tests before code. Tick [x] only when the check passes.
 
-- [ ] 1 (L1–L8): Write failing logging and CLI-logs tests (`test_L1a`–`test_L8a`) | Files: tests/test_logs.py | Done when: `uv run pytest tests/test_logs.py` runs and fails
+- [x] 1 (L1–L8): Write failing logging and CLI-logs tests (`test_L1a`–`test_L8a`) | Files: tests/test_logs.py | Done when: `uv run pytest tests/test_logs.py` runs and fails
 - [ ] 2 (L1–L4, L6, L7): Implement `log_event` (with recursive PII masking and 500-char limit) and `summarize_logs` | Files: copilot/logs.py | Done when: `uv run pytest tests/test_logs.py -k "L1a or L2a or L3a or L4a or L6a or L7a"` passes
 - [ ] 3 (R24–R29, L5): Write failing agent and CLI-chat tests (`test_R24a`–`test_R29a`) | Files: tests/test_agent.py | Done when: `uv run pytest tests/test_agent.py` runs and fails
 - [ ] 4 (R24, R25, R29): Implement `TOOL_NAMES`, system prompt (`data/policies.md` + R25), 5 store tools, and `build_agent` | Files: copilot/agent.py | Done when: `uv run pytest tests/test_agent.py -k "R24a or R25a or R29a"` passes
