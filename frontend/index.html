@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>QuickBasket Support Copilot</title>
+  <title>QuickBasket Support Chat</title>
   <style>
     :root {
       --bg: #f5f7f9;
@@ -12,8 +12,6 @@
       --primary: #0f766e;
       --primary-hover: #0d5e58;
       --danger: #b91c1c;
-      --warn-bg: #fffbeb;
-      --warn-border: #f59e0b;
       --text: #1e293b;
       --muted: #64748b;
     }
@@ -35,30 +33,28 @@
       gap: 10px;
     }
     header h1 { margin: 0; font-size: 1.15rem; }
-    .backend-bar { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
-    .backend-bar input {
+    .header-right { display: flex; align-items: center; gap: 12px; font-size: 0.85rem; }
+    .header-right input {
       padding: 4px 8px;
       border-radius: 6px;
       border: 1px solid rgba(255,255,255,0.4);
       width: 210px;
     }
+    .header-right a { color: #ccfbf1; text-decoration: none; font-weight: 600; }
+    .header-right a:hover { text-decoration: underline; }
     main {
-      max-width: 1200px;
-      margin: 18px auto;
+      max-width: 760px;
+      margin: 24px auto;
       padding: 0 16px;
-      display: grid;
-      grid-template-columns: 1.2fr 1fr;
-      gap: 16px;
     }
-    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 14px;
+      padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
     }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .badge {
@@ -74,31 +70,31 @@
       color: #fff;
       border: none;
       border-radius: 6px;
-      padding: 8px 12px;
+      padding: 8px 14px;
       cursor: pointer;
       font-weight: 600;
     }
-    button:hover { background: var(--primary-hover); }
+    button:hover:not(:disabled) { background: var(--primary-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.secondary { background: #475569; }
-    button.danger { background: var(--danger); }
     #chat-messages {
-      height: 430px;
+      height: 460px;
       overflow-y: auto;
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 10px;
+      padding: 12px;
       display: flex;
       flex-direction: column;
       gap: 8px;
       background: #fafbfc;
     }
     .msg {
-      padding: 8px 11px;
+      padding: 9px 12px;
       border-radius: 8px;
       max-width: 85%;
       white-space: pre-wrap;
       line-height: 1.4;
-      font-size: 0.92rem;
+      font-size: 0.93rem;
     }
     .msg.user { align-self: flex-end; background: #ccfbf1; }
     .msg.bot { align-self: flex-start; background: #e2e8f0; }
@@ -111,52 +107,15 @@
       border-radius: 6px;
       font-size: 0.95rem;
     }
-    #approval-card {
-      display: none;
-      background: var(--warn-bg);
-      border: 1px solid var(--warn-border);
-      border-radius: 8px;
-      padding: 12px;
-      flex-direction: column;
-      gap: 8px;
-    }
-    #approval-card input {
-      padding: 7px 9px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-    }
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-    }
-    .stat {
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 8px;
-      text-align: center;
-      font-size: 0.78rem;
-    }
-    .stat strong { display: block; font-size: 1.1rem; color: var(--primary); }
-    .list {
-      max-height: 140px;
-      overflow-y: auto;
-      font-size: 0.84rem;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 8px;
-    }
-    .list-item { padding: 4px 0; border-bottom: 1px solid #f1f5f9; }
-    .list-item:last-child { border-bottom: none; }
-    .muted { color: var(--muted); font-size: 0.82rem; }
   </style>
 </head>
 <body>
   <header>
-    <h1>QuickBasket Support Copilot</h1>
-    <div class="backend-bar">
+    <h1>QuickBasket Customer Support</h1>
+    <div class="header-right">
       <label for="api-base">Backend URL:</label>
       <input id="api-base" value="http://127.0.0.1:8000" />
+      <a href="staff.html" target="_blank">Open Staff Panel</a>
     </div>
   </header>
 
@@ -174,40 +133,8 @@
 
       <form class="chat-form" onsubmit="event.preventDefault(); sendChat();">
         <input id="chat-input" type="text" placeholder="Ask about an order, product, or refund..." autocomplete="off" />
-        <button type="submit">Send</button>
+        <button id="send-btn" type="submit">Send</button>
       </form>
-    </section>
-
-    <section class="card">
-      <div class="row">
-        <strong>Staff Panel</strong>
-        <button class="secondary" type="button" onclick="refreshPanel()">Refresh</button>
-      </div>
-
-      <div id="approval-card">
-        <strong>Refund Approval Required</strong>
-        <div id="approval-details" class="muted"></div>
-        <input id="approval-reason" type="text" placeholder="Enter approval or rejection reason..." />
-        <div class="row">
-          <button type="button" onclick="submitApproval('approve')">Approve</button>
-          <button type="button" class="danger" onclick="submitApproval('reject')">Reject</button>
-        </div>
-      </div>
-
-      <div>
-        <strong>Log Summary</strong>
-        <div id="summary-grid" class="stats"></div>
-      </div>
-
-      <div>
-        <strong>Tickets</strong>
-        <div id="tickets-list" class="list muted">No tickets yet.</div>
-      </div>
-
-      <div>
-        <strong>Refunds</strong>
-        <div id="refunds-list" class="list muted">No refunds yet.</div>
-      </div>
     </section>
   </main>
 
@@ -240,27 +167,16 @@
       threadId = makeThreadId();
       updateThreadBadge();
       document.getElementById("chat-messages").innerHTML = "";
-      document.getElementById("approval-card").style.display = "none";
-    }
-
-    function handleApiResponse(data) {
-      if (data.status === "approval_required") {
-        const card = document.getElementById("approval-card");
-        document.getElementById("approval-details").textContent = JSON.stringify(data.pending);
-        card.style.display = "flex";
-        appendMessage("Waiting for staff approval on refund...", "bot");
-      } else {
-        document.getElementById("approval-card").style.display = "none";
-        appendMessage(data.reply || "(empty reply)", "bot");
-      }
     }
 
     async function sendChat() {
       const input = document.getElementById("chat-input");
+      const sendBtn = document.getElementById("send-btn");
       const message = input.value.trim();
-      if (!message) return;
+      if (!message || sendBtn.disabled) return;
 
       input.value = "";
+      sendBtn.disabled = true;
       appendMessage(message, "user");
 
       try {
@@ -271,65 +187,22 @@
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        handleApiResponse(data);
-        await refreshPanel();
+        if (data.status === "approval_required") {
+          appendMessage(
+            "Your refund request is waiting for staff approval. Please check back shortly.",
+            "bot"
+          );
+        } else {
+          appendMessage(data.reply || "(empty reply)", "bot");
+        }
       } catch (err) {
         appendMessage(`Backend error: ${err.message}`, "error");
-      }
-    }
-
-    async function submitApproval(decision) {
-      const reasonInput = document.getElementById("approval-reason");
-      const reason = reasonInput.value.trim() || "Staff decision";
-
-      try {
-        const res = await fetch(`${apiBase()}/approve`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ thread_id: threadId, decision, reason })
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        reasonInput.value = "";
-        const data = await res.json();
-        handleApiResponse(data);
-        await refreshPanel();
-      } catch (err) {
-        appendMessage(`Approval error: ${err.message}`, "error");
-      }
-    }
-
-    async function refreshPanel() {
-      try {
-        const [ticketsRes, refundsRes, summaryRes] = await Promise.all([
-          fetch(`${apiBase()}/tickets`),
-          fetch(`${apiBase()}/refunds`),
-          fetch(`${apiBase()}/logs/summary`)
-        ]);
-        const tickets = await ticketsRes.json();
-        const refunds = await refundsRes.json();
-        const summary = await summaryRes.json();
-
-        const summaryGrid = document.getElementById("summary-grid");
-        summaryGrid.innerHTML = Object.entries(summary)
-          .map(([k, v]) => `<div class="stat"><strong>${v}</strong>${k}</div>`)
-          .join("");
-
-        const ticketsEl = document.getElementById("tickets-list");
-        ticketsEl.innerHTML = tickets.length
-          ? tickets.map(t => `<div class="list-item"><strong>${t.ticket_id}</strong> [${t.priority}] ${t.category}: ${t.summary}</div>`).join("")
-          : "No tickets yet.";
-
-        const refundsEl = document.getElementById("refunds-list");
-        refundsEl.innerHTML = refunds.length
-          ? refunds.map(r => `<div class="list-item"><strong>${r.refund_id}</strong> ${r.order_id} (${r.sku}): Rs ${r.amount}</div>`).join("")
-          : "No refunds yet.";
-      } catch (err) {
-        console.warn("Panel refresh skipped:", err);
+      } finally {
+        sendBtn.disabled = false;
       }
     }
 
     updateThreadBadge();
-    refreshPanel();
   </script>
 </body>
 </html>
