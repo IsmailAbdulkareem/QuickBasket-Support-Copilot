@@ -59,6 +59,13 @@ def test_T3a_staff_page_has_transcript_viewer_and_thread_filter() -> None:
     assert "thread-filter" in html
 
 
+def test_U6a_staff_pending_render_preserves_typing_state() -> None:
+    """U6-a: Staff page avoids wiping the pending approval input while polling."""
+    html = _load(STAFF_HTML)
+    assert "lastPendingKey" in html
+    assert "draftReasons" in html
+
+
 def test_U5a_both_pages_disable_buttons_while_loading() -> None:
     """U5-a: Both customer and staff pages disable buttons while requests are in flight."""
     customer = _load(CUSTOMER_HTML)

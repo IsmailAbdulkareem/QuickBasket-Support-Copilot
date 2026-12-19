@@ -8,5 +8,5 @@
 - [x] 2 (U3, U4): Implement `GET /pending` and graceful `try/except` error handling in `copilot/api.py` | Files: copilot/api.py | Done when: `uv run pytest tests/test_api.py` passes
 - [x] 3 (U1, U2, U5): Separate `frontend/index.html` (Customer Chat) and `frontend/staff.html` (Staff Panel) with in-flight button disabling | Files: frontend/index.html, frontend/staff.html | Done when: `uv run pytest tests/test_frontend.py` passes
 - [x] Last (U1–U5): Run `uv run pytest`, set `specs/07-separate-ui/spec.md` status to `Done`, commit and push `bonus/separate-ui` | Files: specs/07-separate-ui/spec.md | Done when: all tests are green
-- [ ] 4 (U6): Write failing test `test_U6a` for preserving typed reason during polling | Files: tests/test_frontend.py | Done when: `uv run pytest tests/test_frontend.py -k U6a` runs and fails
+- [x] 4 (U6): Write failing test `test_U6a` for preserving typed reason during polling | Files: tests/test_frontend.py | Done when: `uv run pytest tests/test_frontend.py -k U6a` runs and fails
 - [ ] 5 (U6): Preserve pending input focus and draft reason across 5s polling in `frontend/staff.html` | Files: frontend/staff.html | Done when: `uv run pytest` passes
