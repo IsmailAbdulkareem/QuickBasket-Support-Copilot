@@ -14,4 +14,4 @@
 - [x] 7 (U7): Add `GET /chat/status` (and resolved reply tracking) in `copilot/api.py` | Files: copilot/api.py | Done when: `uv run pytest tests/test_api.py` passes
 - [x] 8 (U7, U8): Poll `/chat/status` on waiting and persist chat/thread in `localStorage` in `frontend/index.html` | Files: frontend/index.html | Done when: `uv run pytest tests/test_frontend.py` passes
 - [x] 9 (U9): Tighten language-matching rule in `copilot/agent.py` system prompt | Files: copilot/agent.py | Done when: `uv run pytest` passes and changes are pushed
-- [ ] 10 (U9): Default system prompt language to English unless customer writes Urdu/Roman Urdu, and poll `/chat/status` immediately on wait | Files: copilot/agent.py, copilot/api.py, frontend/index.html | Done when: `uv run pytest` passes
+- [x] 10 (U9): Default system prompt language to English unless customer writes Urdu/Roman Urdu, and poll `/chat/status` immediately on wait | Files: copilot/agent.py, copilot/api.py, frontend/index.html | Done when: `uv run pytest` passes

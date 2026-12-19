@@ -169,10 +169,16 @@ def create_app(
                 "thread_id": thread_id,
                 "pending": pending_by_thread[thread_id],
             }
+        reply = latest_reply_by_thread.get(thread_id, "")
+        if not reply:
+            for rec in reversed(read_recent_logs(active_log, limit=200)):
+                if rec.get("thread_id") == thread_id and rec.get("event") == "message_out":
+                    reply = str(rec.get("text", ""))
+                    break
         return {
             "status": "ok",
             "thread_id": thread_id,
-            "reply": latest_reply_by_thread.get(thread_id, ""),
+            "reply": reply,
         }
 
     @app.get("/pending")

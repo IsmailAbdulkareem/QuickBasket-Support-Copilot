@@ -249,7 +249,7 @@
       box.innerHTML = "";
       if (!chatHistory.length) {
         appendMessage(
-          "Assalam-o-Alaikum! Welcome to QuickBasket Support. How can I help with your order, product, or refund today?",
+          "Hello! Welcome to QuickBasket Support. How can I help with your order, product, or refund today?",
           "bot"
         );
       } else {
@@ -268,22 +268,25 @@
       localStorage.removeItem(KEY_WAITING);
     }
 
+    async function checkApprovalStatus() {
+      try {
+        const res = await fetch(`${API_BASE}/chat/status?thread_id=${encodeURIComponent(threadId)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.status === "ok" && data.reply) {
+          stopApprovalPoll();
+          appendMessage(data.reply, "bot");
+        }
+      } catch {
+        // Keep polling quietly while waiting for staff decision.
+      }
+    }
+
     function startApprovalPoll() {
       if (pollTimer) return;
       localStorage.setItem(KEY_WAITING, "true");
-      pollTimer = setInterval(async () => {
-        try {
-          const res = await fetch(`${API_BASE}/chat/status?thread_id=${encodeURIComponent(threadId)}`);
-          if (!res.ok) return;
-          const data = await res.json();
-          if (data.status === "ok" && data.reply) {
-            stopApprovalPoll();
-            appendMessage(data.reply, "bot");
-          }
-        } catch {
-          // Keep polling quietly while waiting for staff decision.
-        }
-      }, 2500);
+      checkApprovalStatus();
+      pollTimer = setInterval(checkApprovalStatus, 2500);
     }
 
     function newChat() {
