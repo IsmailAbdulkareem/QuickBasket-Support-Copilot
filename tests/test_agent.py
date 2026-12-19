@@ -205,7 +205,7 @@ def test_R29a_build_agent_uses_passed_model_only(
 
 
 def test_U9a_system_prompt_enforces_strict_language_matching(tmp_path: Path) -> None:
-    """U9-a: System prompt explicitly requires matching English when customer writes in English."""
+    """U9-a: System prompt defaults to English unless customer writes in Urdu or Roman Urdu."""
     store = _make_store()
     model = FakeChatModel(responses=[AIMessage(content="Hello!")])
     agent = build_agent(model=model, store=store, log_path=tmp_path / "copilot.jsonl")
@@ -217,4 +217,4 @@ def test_U9a_system_prompt_enforces_strict_language_matching(tmp_path: Path) -> 
 
     sys_msg = next(m for m in model.recorded_messages[0] if isinstance(m, SystemMessage))
     content = str(sys_msg.content).lower()
-    assert "writes in english, reply strictly in english" in content
+    assert "default to english" in content
