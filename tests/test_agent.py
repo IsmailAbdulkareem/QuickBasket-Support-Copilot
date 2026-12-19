@@ -202,3 +202,19 @@ def test_R29a_build_agent_uses_passed_model_only(
 
     assert len(model.recorded_messages) == 1
     assert "Hello from the fake model." in str(result["messages"][-1].content)
+
+
+def test_U9a_system_prompt_enforces_strict_language_matching(tmp_path: Path) -> None:
+    """U9-a: System prompt explicitly requires matching English when customer writes in English."""
+    store = _make_store()
+    model = FakeChatModel(responses=[AIMessage(content="Hello!")])
+    agent = build_agent(model=model, store=store, log_path=tmp_path / "copilot.jsonl")
+
+    agent.invoke(
+        {"messages": [{"role": "user", "content": "Hello"}]},
+        config={"configurable": {"thread_id": "t-u9a"}},
+    )
+
+    sys_msg = next(m for m in model.recorded_messages[0] if isinstance(m, SystemMessage))
+    content = str(sys_msg.content).lower()
+    assert "writes in english, reply strictly in english" in content

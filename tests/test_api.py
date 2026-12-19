@@ -252,3 +252,35 @@ def test_T2a_get_logs_recent_preserves_pii_masking(tmp_path: Path) -> None:
     serialized = str(recent)
     assert "0300-1234567" not in serialized
     assert "[PHONE]" in serialized
+
+
+def test_U7a_chat_status_returns_pending_then_resolved_reply(tmp_path: Path) -> None:
+    """U7-a: GET /chat/status returns approval_required while waiting and resolved reply after /approve."""
+    client, _, _ = _make_client(
+        [
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "issue_refund",
+                        "args": {"order_id": "QB-1018", "sku": "H-303", "reason": "damaged"},
+                        "id": "c1",
+                    }
+                ],
+            ),
+            AIMessage(content="Staff requested a photo of the damaged tissue box."),
+        ],
+        tmp_path,
+    )
+
+    client.post("/chat", json={"thread_id": "web-u7", "message": "Refund H-303 on QB-1018"})
+    pending_status = client.get("/chat/status", params={"thread_id": "web-u7"}).json()
+    assert pending_status["status"] == "approval_required"
+
+    client.post(
+        "/approve",
+        json={"thread_id": "web-u7", "decision": "reject", "reason": "Need photo"},
+    )
+    resolved_status = client.get("/chat/status", params={"thread_id": "web-u7"}).json()
+    assert resolved_status["status"] == "ok"
+    assert "photo" in resolved_status["reply"].lower()

@@ -66,6 +66,14 @@ def test_U6a_staff_pending_render_preserves_typing_state() -> None:
     assert "draftReasons" in html
 
 
+def test_U8a_customer_chat_persists_across_refresh_until_new_chat() -> None:
+    """U8-a: Customer page polls /chat/status while waiting and persists chat in localStorage."""
+    html = _load(CUSTOMER_HTML)
+    assert "/chat/status" in html
+    assert "localStorage" in html
+    assert "Please wait" in html
+
+
 def test_U5a_both_pages_disable_buttons_while_loading() -> None:
     """U5-a: Both customer and staff pages disable buttons while requests are in flight."""
     customer = _load(CUSTOMER_HTML)
