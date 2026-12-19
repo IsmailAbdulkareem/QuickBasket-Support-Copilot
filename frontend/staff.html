@@ -221,6 +221,8 @@
 
   <script>
     let lastRecentRecords = [];
+    let lastPendingKey = "";
+    const draftReasons = {};
 
     function apiBase() {
       return document.getElementById("api-base").value.replace(/\/+$/, "");
@@ -249,6 +251,10 @@
     }
 
     function renderPending(items) {
+      const key = JSON.stringify(items);
+      if (key === lastPendingKey) return;
+      lastPendingKey = key;
+
       const el = document.getElementById("pending-list");
       el.innerHTML = "";
       if (!items.length) {
@@ -270,10 +276,17 @@
             <button type="button" class="danger" data-decision="reject">Reject</button>
           </div>
         `;
-        box.querySelector('[data-decision="approve"]').onclick = () =>
+        const input = box.querySelector("input");
+        input.value = draftReasons[item.thread_id] || "";
+        input.oninput = () => { draftReasons[item.thread_id] = input.value; };
+        box.querySelector('[data-decision="approve"]').onclick = () => {
+          delete draftReasons[item.thread_id];
           submitApproval(item.thread_id, "approve", box);
-        box.querySelector('[data-decision="reject"]').onclick = () =>
+        };
+        box.querySelector('[data-decision="reject"]').onclick = () => {
+          delete draftReasons[item.thread_id];
           submitApproval(item.thread_id, "reject", box);
+        };
         el.appendChild(box);
       });
     }
