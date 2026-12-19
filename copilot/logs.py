@@ -94,3 +94,19 @@ def summarize_logs(path: str | Path) -> dict[str, int]:
                 counts["errors"] += 1
 
     return counts
+
+
+def read_recent_logs(path: str | Path, limit: int = 50) -> list[dict[str, Any]]:
+    """Return up to the last `limit` masked log records in chronological order."""
+    target = Path(path)
+    if limit <= 0 or not target.exists():
+        return []
+
+    records: list[dict[str, Any]] = []
+    with target.open("r", encoding="utf-8") as fh:
+        for raw_line in fh:
+            line = raw_line.strip()
+            if not line:
+                continue
+            records.append(json.loads(line))
+    return records[-limit:]

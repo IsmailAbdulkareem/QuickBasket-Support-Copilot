@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage
@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from copilot.agent import build_agent
 from copilot.config import get_model
-from copilot.logs import log_event, summarize_logs
+from copilot.logs import log_event, read_recent_logs, summarize_logs
 from copilot.store import Store
 
 
@@ -166,5 +166,10 @@ def create_app(
     def get_logs_summary() -> dict[str, int]:
         """Return the JSON Lines log summary."""
         return summarize_logs(active_log)
+
+    @app.get("/logs/recent")
+    def get_logs_recent(limit: int = Query(default=50, ge=1, le=200)) -> list[dict[str, Any]]:
+        """Return up to the last `limit` masked log records in chronological order."""
+        return read_recent_logs(active_log, limit=limit)
 
     return app
