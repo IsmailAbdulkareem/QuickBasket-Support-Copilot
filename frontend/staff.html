@@ -66,7 +66,7 @@
       gap: 10px;
     }
     .full { grid-column: 1 / -1; }
-    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     button {
       background: var(--primary);
       color: #fff;
@@ -82,6 +82,13 @@
     button.secondary { background: #334155; }
     button.danger { background: var(--danger); }
     button.danger:hover:not(:disabled) { background: var(--danger-hover); }
+    select {
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.85rem;
+      background: #fff;
+    }
     .pending-item {
       background: var(--warn-bg);
       border: 1px solid var(--warn-border);
@@ -121,6 +128,47 @@
       padding: 8px 12px;
       background: #fafbfc;
     }
+    .transcript-box {
+      max-height: 340px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #fafbfc;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.86rem;
+    }
+    .tx-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+    }
+    .tx-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .tag {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+    }
+    .tag-in { background: #ccfbf1; color: #0f766e; }
+    .tag-out { background: #e2e8f0; color: #1e293b; }
+    .tag-tool { background: #dbeafe; color: #1d4ed8; }
+    .tag-approval { background: #fef3c7; color: #92400e; }
+    .tag-warn { background: #fee2e2; color: #b91c1c; }
+    .tx-body { white-space: pre-wrap; word-break: break-word; color: var(--text); }
     .list-item { padding: 7px 0; border-bottom: 1px solid #e2e8f0; }
     .list-item:last-child { border-bottom: none; }
     .muted { color: var(--muted); font-size: 0.84rem; }
@@ -156,9 +204,24 @@
       <strong>Refunds</strong>
       <div id="refunds-list" class="list muted">No refunds yet.</div>
     </section>
+
+    <section class="card full">
+      <div class="row">
+        <strong>Conversation &amp; Activity Transcript</strong>
+        <label class="muted">
+          Thread:
+          <select id="thread-filter" onchange="renderTranscript(lastRecentRecords)">
+            <option value="">All threads</option>
+          </select>
+        </label>
+      </div>
+      <div id="transcript-list" class="transcript-box muted">No chat activity yet.</div>
+    </section>
   </main>
 
   <script>
+    let lastRecentRecords = [];
+
     function apiBase() {
       return document.getElementById("api-base").value.replace(/\/+$/, "");
     }
@@ -215,20 +278,109 @@
       });
     }
 
+    function updateThreadFilter(records) {
+      const select = document.getElementById("thread-filter");
+      const current = select.value;
+      const threads = [...new Set(records.map(r => r.thread_id).filter(Boolean))];
+      select.innerHTML = '<option value="">All threads</option>';
+      threads.forEach(tid => {
+        const opt = document.createElement("option");
+        opt.value = tid;
+        opt.textContent = tid;
+        select.appendChild(opt);
+      });
+      if (threads.includes(current)) {
+        select.value = current;
+      }
+    }
+
+    function formatEventDetails(rec) {
+      switch (rec.event) {
+        case "message_in":
+          return { label: "Customer", tagClass: "tag-in", body: rec.text || "" };
+        case "message_out":
+          return { label: "AI Reply", tagClass: "tag-out", body: rec.text || "" };
+        case "tool_call":
+          return {
+            label: "Tool",
+            tagClass: "tag-tool",
+            body: `${rec.tool}(${JSON.stringify(rec.args || {})}) -> ok=${rec.ok} (${rec.ms} ms)`
+          };
+        case "approval":
+          return {
+            label: "Staff Approval",
+            tagClass: "tag-approval",
+            body: `${rec.tool}: ${rec.decision} (${rec.reason || ""})`
+          };
+        case "guardrail_blocked":
+          return {
+            label: "Blocked",
+            tagClass: "tag-warn",
+            body: `[${rec.rule}] ${rec.text || ""}`
+          };
+        case "prompt_leak_blocked":
+          return { label: "Leak Blocked", tagClass: "tag-warn", body: "Canary leak blocked" };
+        case "chat_flagged":
+          return { label: "Flagged", tagClass: "tag-warn", body: `Ticket ${rec.ticket_id}` };
+        case "error":
+          return { label: "Error", tagClass: "tag-warn", body: `${rec.where || ""}: ${rec.error || ""}` };
+        default:
+          return { label: rec.event || "Event", tagClass: "tag-out", body: JSON.stringify(rec) };
+      }
+    }
+
+    function renderTranscript(records) {
+      const box = document.getElementById("transcript-list");
+      const filter = document.getElementById("thread-filter").value;
+      const filtered = filter ? records.filter(r => r.thread_id === filter) : records;
+      box.innerHTML = "";
+      if (!filtered.length) {
+        box.textContent = "No chat activity yet.";
+        return;
+      }
+      filtered.forEach(rec => {
+        const { label, tagClass, body } = formatEventDetails(rec);
+        const row = document.createElement("div");
+        row.className = "tx-row";
+
+        const meta = document.createElement("div");
+        meta.className = "tx-meta";
+        const tag = document.createElement("span");
+        tag.className = `tag ${tagClass}`;
+        tag.textContent = label;
+        const info = document.createElement("span");
+        info.textContent = `${rec.time || ""} · ${rec.thread_id || "system"}`;
+        meta.appendChild(tag);
+        meta.appendChild(info);
+
+        const textEl = document.createElement("div");
+        textEl.className = "tx-body";
+        textEl.textContent = body;
+
+        row.appendChild(meta);
+        row.appendChild(textEl);
+        box.appendChild(row);
+      });
+    }
+
     async function refreshPanel() {
       try {
-        const [pendingRes, ticketsRes, refundsRes, summaryRes] = await Promise.all([
+        const [pendingRes, ticketsRes, refundsRes, summaryRes, recentRes] = await Promise.all([
           fetch(`${apiBase()}/pending`),
           fetch(`${apiBase()}/tickets`),
           fetch(`${apiBase()}/refunds`),
-          fetch(`${apiBase()}/logs/summary`)
+          fetch(`${apiBase()}/logs/summary`),
+          fetch(`${apiBase()}/logs/recent?limit=100`)
         ]);
         const pending = await pendingRes.json();
         const tickets = await ticketsRes.json();
         const refunds = await refundsRes.json();
         const summary = await summaryRes.json();
+        lastRecentRecords = await recentRes.json();
 
         renderPending(pending);
+        updateThreadFilter(lastRecentRecords);
+        renderTranscript(lastRecentRecords);
 
         document.getElementById("summary-grid").innerHTML = Object.entries(summary)
           .map(([k, v]) => `<div class="stat"><strong>${v}</strong>${k}</div>`)
