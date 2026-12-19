@@ -160,3 +160,47 @@ def test_B5a_get_logs_summary_returns_counts(tmp_path: Path) -> None:
     summary = client.get("/logs/summary").json()
     assert summary["messages_in"] == 1
     assert summary["messages_out"] == 1
+
+
+def test_U3a_get_pending_tracks_and_clears_paused_threads(tmp_path: Path) -> None:
+    """U3-a: GET /pending lists paused threads and clears them once approved/rejected."""
+    client, _, _ = _make_client(
+        [
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "issue_refund",
+                        "args": {"order_id": "QB-1001", "sku": "F-102", "reason": "damaged"},
+                        "id": "c1",
+                    }
+                ],
+            ),
+            AIMessage(content="Refund issued."),
+        ],
+        tmp_path,
+    )
+
+    assert client.get("/pending").json() == []
+    client.post("/chat", json={"thread_id": "web-p1", "message": "Refund F-102 in QB-1001"})
+
+    pending = client.get("/pending").json()
+    assert len(pending) == 1
+    assert pending[0]["thread_id"] == "web-p1"
+    assert pending[0]["pending"][0]["name"] == "issue_refund"
+
+    client.post("/approve", json={"thread_id": "web-p1", "decision": "approve", "reason": "ok"})
+    assert client.get("/pending").json() == []
+
+
+def test_U4a_api_handles_model_error_gracefully(tmp_path: Path) -> None:
+    """U4-a: Unexpected model errors return 200 OK with a polite reply and log ERROR."""
+    # FakeChatModel with 0 scripted responses raises IndexError on invoke.
+    client, _, _ = _make_client([], tmp_path)
+
+    resp = client.post("/chat", json={"thread_id": "web-err", "message": "Hi"})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["status"] == "ok"
+    assert "temporary error" in data["reply"].lower() or "sorry" in data["reply"].lower()
+    assert client.get("/logs/summary").json()["errors"] == 1

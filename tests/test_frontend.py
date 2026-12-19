@@ -1,19 +1,20 @@
-"""Unit tests for Bonus 4: Frontend UI (F1 to F5)."""
+"""Unit tests for Bonus 4 & Separate UI (F1-F5, U1-U5)."""
 
 from pathlib import Path
 
-FRONTEND_HTML = Path("frontend/index.html")
+CUSTOMER_HTML = Path("frontend/index.html")
+STAFF_HTML = Path("frontend/staff.html")
 
 
-def _load_html() -> str:
-    """Read frontend/index.html content."""
-    assert FRONTEND_HTML.exists(), "frontend/index.html does not exist yet"
-    return FRONTEND_HTML.read_text(encoding="utf-8")
+def _load(path: Path) -> str:
+    """Read an HTML file and assert it exists."""
+    assert path.exists(), f"{path} does not exist yet"
+    return path.read_text(encoding="utf-8")
 
 
 def test_F1a_frontend_has_chat_controls_and_calls_chat_endpoint() -> None:
-    """F1-a: Frontend includes chat input, send button, transcript, and /chat fetch."""
-    html = _load_html()
+    """F1-a: Customer page includes chat input, send button, transcript, and /chat fetch."""
+    html = _load(CUSTOMER_HTML)
     assert "/chat" in html
     assert "chat-input" in html
     assert "chat-messages" in html
@@ -21,36 +22,46 @@ def test_F1a_frontend_has_chat_controls_and_calls_chat_endpoint() -> None:
 
 
 def test_F2a_frontend_has_new_chat_button_and_thread_reset() -> None:
-    """F2-a: Frontend provides a New Chat control that resets thread_id."""
-    html = _load_html()
+    """F2-a: Customer page provides a New Chat control that resets thread_id."""
+    html = _load(CUSTOMER_HTML)
     assert "New Chat" in html
     assert "newChat" in html
     assert "thread_id" in html
 
 
-def test_F3a_frontend_handles_approval_required_and_posts_approve() -> None:
-    """F3-a: Frontend handles approval_required and posts approve/reject decisions."""
-    html = _load_html()
-    assert "approval_required" in html
+def test_U1a_customer_index_has_chat_only_no_staff_panel() -> None:
+    """U1-a: Customer page contains chat only and hides staff/admin panel elements."""
+    html = _load(CUSTOMER_HTML)
+    assert "summary-grid" not in html
+    assert "tickets-list" not in html
+    assert "refunds-list" not in html
+    assert "approval-card" not in html
+
+
+def test_U2a_staff_page_has_pending_approvals_and_admin_views() -> None:
+    """U2-a: Staff page handles /pending, /approve, /tickets, /refunds, and /logs/summary."""
+    html = _load(STAFF_HTML)
+    assert "/pending" in html
     assert "/approve" in html
-    assert "approve" in html
-    assert "reject" in html
-    assert "approval-reason" in html
-
-
-def test_F4a_frontend_fetches_tickets_refunds_and_logs_summary() -> None:
-    """F4-a: Frontend fetches and renders /tickets, /refunds, and /logs/summary."""
-    html = _load_html()
     assert "/tickets" in html
     assert "/refunds" in html
     assert "/logs/summary" in html
+    assert "chat-input" not in html
+
+
+def test_U5a_both_pages_disable_buttons_while_loading() -> None:
+    """U5-a: Both customer and staff pages disable buttons while requests are in flight."""
+    customer = _load(CUSTOMER_HTML)
+    staff = _load(STAFF_HTML)
+    assert "disabled = true" in customer
+    assert "disabled = true" in staff
 
 
 def test_F5a_frontend_contains_no_api_keys_or_llm_urls() -> None:
-    """F5-a: Frontend never exposes API keys or calls external LLM endpoints."""
-    html = _load_html()
-    lower = html.lower()
-    assert "groq_api_key" not in lower
-    assert "aiza" not in lower
-    assert "api.groq.com" not in lower
-    assert "generativelanguage.googleapis.com" not in lower
+    """F5-a: Frontend pages never expose API keys or call external LLM endpoints."""
+    for path in (CUSTOMER_HTML, STAFF_HTML):
+        lower = _load(path).lower()
+        assert "groq_api_key" not in lower
+        assert "aiza" not in lower
+        assert "api.groq.com" not in lower
+        assert "generativelanguage.googleapis.com" not in lower
