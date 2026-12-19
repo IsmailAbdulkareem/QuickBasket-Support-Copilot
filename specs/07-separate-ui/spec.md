@@ -22,7 +22,7 @@ QuickBasket's Customer Chat and Staff/Admin Panel should be separate pages so cu
 - **U6:** Background polling in the Staff Panel preserves any in-progress typed approval/rejection reason and input focus whenever the pending list has not changed.
 - **U7:** When `POST /chat` returns `approval_required`, the customer page displays a waiting message and polls `GET /chat/status?thread_id=...` until staff approve or reject, then displays the AI's final reply automatically.
 - **U8:** The customer page persists `thread_id` and chat messages across browser refreshes (using `localStorage` and `GET /chat/history?thread_id=...`) until the customer clicks `New Chat`.
-- **U9:** The copilot's system instructions explicitly state to reply strictly in the same language as the customer's latest message (English -> English, Urdu -> Urdu, Roman Urdu -> Roman Urdu).
+- **U9:** The copilot's system instructions default to English and only switch to Urdu or Roman Urdu when the customer writes in Urdu or Roman Urdu.
 
 ## 4. Acceptance criteria
 - **U1-a:** Given the customer page, when inspected, then it contains the chat controls (`/chat`, `newChat`) and does not contain the staff panel (`approval-card`, `summary-grid`, `tickets-list`, `refunds-list`).
@@ -33,7 +33,7 @@ QuickBasket's Customer Chat and Staff/Admin Panel should be separate pages so cu
 - **U6-a:** Given the staff page, when inspected, then `renderPending` skips DOM replacement when the pending items are unchanged (`lastPendingKey`) and preserves per-thread draft reasons (`draftReasons`).
 - **U7-a:** Given a thread paused for approval, when `GET /chat/status?thread_id=...` is called before approval it returns `status="approval_required"`, and after `POST /approve` it returns `status="ok"` with the final AI reply; `frontend/index.html` polls `/chat/status` while waiting.
 - **U8-a:** Given `frontend/index.html`, when inspected, then it stores `thread_id` and messages in `localStorage` and resets them only on `newChat()`.
-- **U9-a:** Given the agent's system prompt, when inspected, then it explicitly instructs replying in English when the customer writes in English.
+- **U9-a:** Given the agent's system prompt, when inspected, then it states to default to English unless the customer writes in Urdu or Roman Urdu.
 
 ## 5. Edge cases
 - **Customer polls or waits after `approval_required`:** When `POST /chat` returns `approval_required`, the customer page can poll `GET /refunds` or show a clear status until staff act, or continue chatting once staff approve/reject.
