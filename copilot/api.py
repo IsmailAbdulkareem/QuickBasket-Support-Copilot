@@ -31,8 +31,12 @@ class ApproveRequest(BaseModel):
     reason: str = ""
 
 
-def _format_agent_result(result: dict[str, Any], thread_id: str) -> dict[str, Any]:
-    """Convert a LangGraph invoke result into an API response dict."""
+def _format_agent_result(
+    result: dict[str, Any],
+    thread_id: str,
+    pending_by_thread: dict[str, list[dict[str, Any]]],
+) -> dict[str, Any]:
+    """Convert a LangGraph invoke result into an API response dict and update pending state."""
     interrupts = result.get("__interrupt__") or []
     if interrupts:
         pending: list[dict[str, Any]] = []
@@ -45,8 +49,10 @@ def _format_agent_result(result: dict[str, Any], thread_id: str) -> dict[str, An
                         "args": dict(req.get("args") or req.get("arguments") or {}),
                     }
                 )
+        pending_by_thread[thread_id] = pending
         return {"status": "approval_required", "thread_id": thread_id, "pending": pending}
 
+    pending_by_thread.pop(thread_id, None)
     reply = ""
     for msg in reversed(result.get("messages", [])):
         if isinstance(msg, AIMessage) and msg.content:
@@ -65,6 +71,7 @@ def create_app(
     active_model = model if model is not None else get_model()
     active_log = Path(log_path)
     agent = build_agent(model=active_model, store=active_store, log_path=active_log)
+    pending_by_thread: dict[str, list[dict[str, Any]]] = {}
 
     app = FastAPI(title="QuickBasket Support Copilot API")
     app.add_middleware(
@@ -77,11 +84,26 @@ def create_app(
     @app.post("/chat")
     def post_chat(req: ChatRequest) -> dict[str, Any]:
         """Send a customer message on a thread and return reply or approval request."""
-        result = agent.invoke(
-            {"messages": [{"role": "user", "content": req.message}]},
-            config={"configurable": {"thread_id": req.thread_id}},
-        )
-        return _format_agent_result(result, req.thread_id)
+        try:
+            result = agent.invoke(
+                {"messages": [{"role": "user", "content": req.message}]},
+                config={"configurable": {"thread_id": req.thread_id}},
+            )
+            return _format_agent_result(result, req.thread_id, pending_by_thread)
+        except Exception as exc:
+            log_event(
+                active_log,
+                "error",
+                level="ERROR",
+                thread_id=req.thread_id,
+                where="post_chat",
+                error=str(exc),
+            )
+            return {
+                "status": "ok",
+                "thread_id": req.thread_id,
+                "reply": "Sorry, I encountered a temporary error. Please try again in a moment.",
+            }
 
     @app.post("/approve")
     def post_approve(req: ApproveRequest) -> dict[str, Any]:
@@ -100,11 +122,35 @@ def create_app(
             if req.decision == "approve"
             else {"type": "reject", "message": reason}
         )
-        result = agent.invoke(
-            Command(resume={"decisions": [decision_payload]}),
-            config={"configurable": {"thread_id": req.thread_id}},
-        )
-        return _format_agent_result(result, req.thread_id)
+        try:
+            result = agent.invoke(
+                Command(resume={"decisions": [decision_payload]}),
+                config={"configurable": {"thread_id": req.thread_id}},
+            )
+            return _format_agent_result(result, req.thread_id, pending_by_thread)
+        except Exception as exc:
+            pending_by_thread.pop(req.thread_id, None)
+            log_event(
+                active_log,
+                "error",
+                level="ERROR",
+                thread_id=req.thread_id,
+                where="post_approve",
+                error=str(exc),
+            )
+            return {
+                "status": "ok",
+                "thread_id": req.thread_id,
+                "reply": "Sorry, the model hit a temporary error after your decision. Please try again.",
+            }
+
+    @app.get("/pending")
+    def get_pending() -> list[dict[str, Any]]:
+        """Return all threads currently paused waiting for staff refund approval."""
+        return [
+            {"thread_id": tid, "pending": items}
+            for tid, items in pending_by_thread.items()
+        ]
 
     @app.get("/tickets")
     def get_tickets() -> list[dict[str, Any]]:
