@@ -51,6 +51,14 @@ def test_U2a_staff_page_has_pending_approvals_and_admin_views() -> None:
     assert "chat-input" not in html
 
 
+def test_T3a_staff_page_has_transcript_viewer_and_thread_filter() -> None:
+    """T3-a: Staff page fetches /logs/recent and renders transcript-list and thread-filter."""
+    html = _load(STAFF_HTML)
+    assert "/logs/recent" in html
+    assert "transcript-list" in html
+    assert "thread-filter" in html
+
+
 def test_U5a_both_pages_disable_buttons_while_loading() -> None:
     """U5-a: Both customer and staff pages disable buttons while requests are in flight."""
     customer = _load(CUSTOMER_HTML)

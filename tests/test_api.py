@@ -204,3 +204,51 @@ def test_U4a_api_handles_model_error_gracefully(tmp_path: Path) -> None:
     assert data["status"] == "ok"
     assert "temporary error" in data["reply"].lower() or "sorry" in data["reply"].lower()
     assert client.get("/logs/summary").json()["errors"] == 1
+
+
+def test_T1a_get_logs_recent_returns_chronological_records(tmp_path: Path) -> None:
+    """T1-a: GET /logs/recent returns message_in, tool_call, message_out in order."""
+    client, _, _ = _make_client(
+        [
+            AIMessage(
+                content="",
+                tool_calls=[{"name": "get_order", "args": {"order_id": "QB-1001"}, "id": "c1"}],
+            ),
+            AIMessage(content="Order QB-1001 was delivered."),
+        ],
+        tmp_path,
+    )
+
+    client.post("/chat", json={"thread_id": "web-t1", "message": "Check QB-1001"})
+    resp = client.get("/logs/recent")
+    assert resp.status_code == 200
+    events = [item["event"] for item in resp.json()]
+    assert events == ["message_in", "tool_call", "message_out"]
+
+
+def test_T1b_get_logs_recent_respects_limit_and_missing_file(tmp_path: Path) -> None:
+    """T1-b: GET /logs/recent respects limit and returns [] when no log file exists."""
+    client, _, _ = _make_client(
+        [AIMessage(content="Reply 1"), AIMessage(content="Reply 2")],
+        tmp_path,
+    )
+
+    assert client.get("/logs/recent").json() == []
+
+    client.post("/chat", json={"thread_id": "web-t2", "message": "First"})
+    client.post("/chat", json={"thread_id": "web-t2", "message": "Second"})
+    recent = client.get("/logs/recent?limit=2").json()
+    assert len(recent) == 2
+    assert recent[-1]["event"] == "message_out"
+    assert recent[-1]["text"] == "Reply 2"
+
+
+def test_T2a_get_logs_recent_preserves_pii_masking(tmp_path: Path) -> None:
+    """T2-a: GET /logs/recent never exposes unmasked phone numbers."""
+    client, _, _ = _make_client([AIMessage(content="Got it.")], tmp_path)
+
+    client.post("/chat", json={"thread_id": "web-t3", "message": "Call 0300-1234567"})
+    recent = client.get("/logs/recent").json()
+    serialized = str(recent)
+    assert "0300-1234567" not in serialized
+    assert "[PHONE]" in serialized
