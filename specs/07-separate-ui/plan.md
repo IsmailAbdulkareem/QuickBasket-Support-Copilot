@@ -45,6 +45,7 @@ pending_by_thread: dict[str, list[dict[str, Any]]] = {}
 | `test_U1a_customer_index_has_chat_only_no_staff_panel` | U1-a | tests/test_frontend.py |
 | `test_U2a_staff_page_has_pending_approvals_and_admin_views` | U2-a | tests/test_frontend.py |
 | `test_U5a_both_pages_disable_buttons_while_loading` | U5-a | tests/test_frontend.py |
+| `test_U6a_staff_pending_render_preserves_typing_state` | U6-a | tests/test_frontend.py |
 
 ## 7. Risks
 - **No global state:** `pending_by_thread` lives inside `create_app()` closure so separate test clients stay isolated.
