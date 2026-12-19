@@ -178,9 +178,7 @@
         <button id="new-chat-btn" class="secondary" type="button" onclick="newChat()">New Chat</button>
       </div>
 
-      <div id="chat-messages">
-        <div class="msg bot">Assalam-o-Alaikum! Welcome to QuickBasket Support. How can I help with your order, product, or refund today?</div>
-      </div>
+      <div id="chat-messages"></div>
 
       <form class="chat-form" onsubmit="event.preventDefault(); sendChat();">
         <input id="chat-input" type="text" placeholder="Type your message (e.g. Where is my order qb1005?)..." autocomplete="off" />
@@ -194,18 +192,40 @@
       ? window.location.origin
       : "http://127.0.0.1:8000";
 
-    let threadId = makeThreadId();
+    const KEY_THREAD = "qb_thread_id";
+    const KEY_HISTORY = "qb_chat_history";
+    const KEY_WAITING = "qb_awaiting_approval";
+
+    let threadId = localStorage.getItem(KEY_THREAD) || makeThreadId();
+    localStorage.setItem(KEY_THREAD, threadId);
+
+    let chatHistory = loadHistory();
+    let pollTimer = null;
 
     function makeThreadId() {
       const rand = Math.random().toString(16).slice(2, 10);
       return `web-${rand}`;
     }
 
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(KEY_HISTORY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory() {
+      localStorage.setItem(KEY_HISTORY, JSON.stringify(chatHistory));
+    }
+
     function updateThreadBadge() {
       document.getElementById("thread-badge").textContent = threadId;
     }
 
-    function appendMessage(text, kind) {
+    function renderMessageEl(text, kind) {
       const box = document.getElementById("chat-messages");
       const div = document.createElement("div");
       div.className = `msg ${kind}`;
@@ -215,11 +235,65 @@
       return div;
     }
 
-    function newChat() {
-      threadId = makeThreadId();
+    function appendMessage(text, kind, persist = true) {
+      if (persist) {
+        chatHistory.push({ text, kind });
+        saveHistory();
+      }
+      return renderMessageEl(text, kind);
+    }
+
+    function restoreChat() {
       updateThreadBadge();
       const box = document.getElementById("chat-messages");
       box.innerHTML = "";
+      if (!chatHistory.length) {
+        appendMessage(
+          "Assalam-o-Alaikum! Welcome to QuickBasket Support. How can I help with your order, product, or refund today?",
+          "bot"
+        );
+      } else {
+        chatHistory.forEach(m => renderMessageEl(m.text, m.kind));
+      }
+      if (localStorage.getItem(KEY_WAITING) === "true") {
+        startApprovalPoll();
+      }
+    }
+
+    function stopApprovalPoll() {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      localStorage.removeItem(KEY_WAITING);
+    }
+
+    function startApprovalPoll() {
+      if (pollTimer) return;
+      localStorage.setItem(KEY_WAITING, "true");
+      pollTimer = setInterval(async () => {
+        try {
+          const res = await fetch(`${API_BASE}/chat/status?thread_id=${encodeURIComponent(threadId)}`);
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.status === "ok" && data.reply) {
+            stopApprovalPoll();
+            appendMessage(data.reply, "bot");
+          }
+        } catch {
+          // Keep polling quietly while waiting for staff decision.
+        }
+      }, 2500);
+    }
+
+    function newChat() {
+      stopApprovalPoll();
+      threadId = makeThreadId();
+      localStorage.setItem(KEY_THREAD, threadId);
+      chatHistory = [];
+      saveHistory();
+      updateThreadBadge();
+      document.getElementById("chat-messages").innerHTML = "";
       appendMessage("Started a new chat. How can I help you today?", "bot");
     }
 
@@ -232,7 +306,7 @@
       input.value = "";
       sendBtn.disabled = true;
       appendMessage(message, "user");
-      const typing = appendMessage("Thinking...", "bot");
+      const typing = renderMessageEl("Thinking...", "bot");
 
       try {
         const res = await fetch(`${API_BASE}/chat`, {
@@ -245,22 +319,24 @@
         typing.remove();
         if (data.status === "approval_required") {
           appendMessage(
-            "Your refund request has been sent to our support staff for approval. Thank you for your patience.",
+            "Please wait here — our staff is reviewing your refund request and will be back shortly.",
             "bot"
           );
+          startApprovalPoll();
         } else {
+          stopApprovalPoll();
           appendMessage(data.reply || "(empty reply)", "bot");
         }
       } catch (err) {
         typing.remove();
-        appendMessage(`Could not reach support service (${err.message}).`, "error");
+        appendMessage(`Could not reach support service (${err.message}).`, "error", false);
       } finally {
         sendBtn.disabled = false;
         input.focus();
       }
     }
 
-    updateThreadBadge();
+    restoreChat();
   </script>
 </body>
 </html>

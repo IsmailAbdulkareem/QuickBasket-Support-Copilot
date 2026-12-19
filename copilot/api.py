@@ -35,6 +35,7 @@ def _format_agent_result(
     result: dict[str, Any],
     thread_id: str,
     pending_by_thread: dict[str, list[dict[str, Any]]],
+    latest_reply_by_thread: dict[str, str],
 ) -> dict[str, Any]:
     """Convert a LangGraph invoke result into an API response dict and update pending state."""
     interrupts = result.get("__interrupt__") or []
@@ -50,6 +51,7 @@ def _format_agent_result(
                     }
                 )
         pending_by_thread[thread_id] = pending
+        latest_reply_by_thread.pop(thread_id, None)
         return {"status": "approval_required", "thread_id": thread_id, "pending": pending}
 
     pending_by_thread.pop(thread_id, None)
@@ -58,6 +60,7 @@ def _format_agent_result(
         if isinstance(msg, AIMessage) and msg.content:
             reply = str(msg.content)
             break
+    latest_reply_by_thread[thread_id] = reply
     return {"status": "ok", "thread_id": thread_id, "reply": reply}
 
 
@@ -72,6 +75,7 @@ def create_app(
     active_log = Path(log_path)
     agent = build_agent(model=active_model, store=active_store, log_path=active_log)
     pending_by_thread: dict[str, list[dict[str, Any]]] = {}
+    latest_reply_by_thread: dict[str, str] = {}
 
     app = FastAPI(title="QuickBasket Support Copilot API")
     app.add_middleware(
@@ -89,7 +93,12 @@ def create_app(
                 {"messages": [{"role": "user", "content": req.message}]},
                 config={"configurable": {"thread_id": req.thread_id}},
             )
-            return _format_agent_result(result, req.thread_id, pending_by_thread)
+            return _format_agent_result(
+                result,
+                req.thread_id,
+                pending_by_thread,
+                latest_reply_by_thread,
+            )
         except Exception as exc:
             log_event(
                 active_log,
@@ -127,9 +136,16 @@ def create_app(
                 Command(resume={"decisions": [decision_payload]}),
                 config={"configurable": {"thread_id": req.thread_id}},
             )
-            return _format_agent_result(result, req.thread_id, pending_by_thread)
+            return _format_agent_result(
+                result,
+                req.thread_id,
+                pending_by_thread,
+                latest_reply_by_thread,
+            )
         except Exception as exc:
             pending_by_thread.pop(req.thread_id, None)
+            reply = "Sorry, the model hit a temporary error after your decision. Please try again."
+            latest_reply_by_thread[req.thread_id] = reply
             log_event(
                 active_log,
                 "error",
@@ -141,8 +157,23 @@ def create_app(
             return {
                 "status": "ok",
                 "thread_id": req.thread_id,
-                "reply": "Sorry, the model hit a temporary error after your decision. Please try again.",
+                "reply": reply,
             }
+
+    @app.get("/chat/status")
+    def get_chat_status(thread_id: str = Query(..., min_length=1)) -> dict[str, Any]:
+        """Return whether a thread is still awaiting approval or has a resolved reply."""
+        if thread_id in pending_by_thread:
+            return {
+                "status": "approval_required",
+                "thread_id": thread_id,
+                "pending": pending_by_thread[thread_id],
+            }
+        return {
+            "status": "ok",
+            "thread_id": thread_id,
+            "reply": latest_reply_by_thread.get(thread_id, ""),
+        }
 
     @app.get("/pending")
     def get_pending() -> list[dict[str, Any]]:

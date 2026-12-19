@@ -11,6 +11,6 @@
 - [x] 4 (U6): Write failing test `test_U6a` for preserving typed reason during polling | Files: tests/test_frontend.py | Done when: `uv run pytest tests/test_frontend.py -k U6a` runs and fails
 - [x] 5 (U6): Preserve pending input focus and draft reason across 5s polling in `frontend/staff.html` | Files: frontend/staff.html | Done when: `uv run pytest` passes
 - [x] 6 (U7–U9): Write failing tests `test_U7a`, `test_U8a`, `test_U9a` | Files: tests/test_api.py, tests/test_frontend.py, tests/test_agent.py | Done when: `uv run pytest -k "U7a or U8a or U9a"` runs and fails
-- [ ] 7 (U7): Add `GET /chat/status` (and resolved reply tracking) in `copilot/api.py` | Files: copilot/api.py | Done when: `uv run pytest tests/test_api.py` passes
-- [ ] 8 (U7, U8): Poll `/chat/status` on waiting and persist chat/thread in `localStorage` in `frontend/index.html` | Files: frontend/index.html | Done when: `uv run pytest tests/test_frontend.py` passes
-- [ ] 9 (U9): Tighten language-matching rule in `copilot/agent.py` system prompt | Files: copilot/agent.py | Done when: `uv run pytest` passes and changes are pushed
+- [x] 7 (U7): Add `GET /chat/status` (and resolved reply tracking) in `copilot/api.py` | Files: copilot/api.py | Done when: `uv run pytest tests/test_api.py` passes
+- [x] 8 (U7, U8): Poll `/chat/status` on waiting and persist chat/thread in `localStorage` in `frontend/index.html` | Files: frontend/index.html | Done when: `uv run pytest tests/test_frontend.py` passes
+- [x] 9 (U9): Tighten language-matching rule in `copilot/agent.py` system prompt | Files: copilot/agent.py | Done when: `uv run pytest` passes and changes are pushed
