@@ -36,6 +36,8 @@ def test_U1a_customer_index_has_chat_only_no_staff_panel() -> None:
     assert "tickets-list" not in html
     assert "refunds-list" not in html
     assert "approval-card" not in html
+    assert "Open Staff Panel" not in html
+    assert "api-base" not in html
 
 
 def test_U2a_staff_page_has_pending_approvals_and_admin_views() -> None:
