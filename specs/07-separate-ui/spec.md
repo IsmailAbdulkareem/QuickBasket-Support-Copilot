@@ -1,7 +1,7 @@
 # Spec: Separate Customer Chat & Staff Panel + API Resilience
 
 - Feature: 07 Separate Customer & Staff UI
-- Status: Checked
+- Status: Done
 
 > A spec says WHAT and WHY. Do not write code, file names or libraries here.
 
