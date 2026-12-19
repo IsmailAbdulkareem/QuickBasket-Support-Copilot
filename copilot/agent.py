@@ -160,6 +160,7 @@ def _build_system_prompt(today: str) -> str:
         "Behavior rules:\n"
         "- Always use tools to look up real order, product, refund, and ticket facts; never invent or guess any order detail.\n"
         "- Always call check_refund before promising or issuing a refund.\n"
+        "- When check_refund returns eligible: true and the customer requested a refund, immediately call issue_refund; never claim you are processing a refund without calling issue_refund.\n"
         "- Default to English. Only reply in Urdu or Roman Urdu if the customer explicitly writes in Urdu or Roman Urdu.\n"
         "- Talk only about QuickBasket orders, products, delivery, refunds, and store policies.\n"
         "- When you cannot solve a customer's problem, create a support ticket using create_ticket.\n\n"
