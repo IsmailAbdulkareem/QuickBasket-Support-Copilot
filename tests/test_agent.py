@@ -218,3 +218,19 @@ def test_U9a_system_prompt_enforces_strict_language_matching(tmp_path: Path) -> 
     sys_msg = next(m for m in model.recorded_messages[0] if isinstance(m, SystemMessage))
     content = str(sys_msg.content).lower()
     assert "default to english" in content
+
+
+def test_U10a_system_prompt_requires_issue_refund_after_eligible_check(tmp_path: Path) -> None:
+    """U10-a: System prompt instructs calling issue_refund when check_refund is eligible."""
+    store = _make_store()
+    model = FakeChatModel(responses=[AIMessage(content="Hello!")])
+    agent = build_agent(model=model, store=store, log_path=tmp_path / "copilot.jsonl")
+
+    agent.invoke(
+        {"messages": [{"role": "user", "content": "Hello"}]},
+        config={"configurable": {"thread_id": "t-u10a"}},
+    )
+
+    sys_msg = next(m for m in model.recorded_messages[0] if isinstance(m, SystemMessage))
+    content = str(sys_msg.content).lower()
+    assert "never claim you are processing a refund without calling issue_refund" in content
