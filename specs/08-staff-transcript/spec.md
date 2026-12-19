@@ -1,7 +1,7 @@
 # Spec: Staff Transcript & Activity Log Viewer
 
 - Feature: 08 Staff Transcript Viewer
-- Status: Checked
+- Status: Done
 
 > A spec says WHAT and WHY. Do not write code, file names or libraries here.
 
