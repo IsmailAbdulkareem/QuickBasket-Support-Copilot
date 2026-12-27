@@ -1,0 +1,48 @@
+"""Vercel deployment tests (V2 to V5)."""
+
+import importlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+
+from fastapi.testclient import TestClient
+import pytest
+
+FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
+
+
+@pytest.fixture
+def vercel_main(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    """Import main.py with fake settings and the temp folder pointed at tmp_path."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setenv("MODEL", "groq:openai/gpt-oss-20b")
+    monkeypatch.setenv("GROQ_API_KEY", "fake-test-key-do-not-use")
+    monkeypatch.setenv("STORE_TODAY", "2026-12-21")
+    monkeypatch.delitem(sys.modules, "main", raising=False)
+    yield importlib.import_module("main")
+    sys.modules.pop("main", None)
+
+
+def test_V2_V3_main_exposes_app_and_logs_to_temp(vercel_main, tmp_path: Path) -> None:
+    """V2, V3: main.app answers requests and writes its log to the temp folder."""
+    client = TestClient(vercel_main.app)
+    assert client.get("/pending").json() == []
+    client.post("/approve", json={"thread_id": "none", "decision": "reject"})
+    assert (tmp_path / "copilot.jsonl").exists()
+
+
+@pytest.mark.parametrize("page", ["index.html", "staff.html"])
+def test_V4_pages_use_backend_url(page: str) -> None:
+    """V4: Both pages load config.js and read BACKEND_URL from it."""
+    html = (FRONTEND / page).read_text(encoding="utf-8")
+    assert '<script src="config.js"></script>' in html
+    assert "window.BACKEND_URL" in html
+
+
+def test_V4_V5_vercel_build_settings() -> None:
+    """V4, V5: The build requires BACKEND_URL and /staff works without .html."""
+    config = json.loads((FRONTEND / "vercel.json").read_text(encoding="utf-8"))
+    assert "BACKEND_URL:?" in config["buildCommand"]
+    assert len(config["buildCommand"]) <= 256  # Vercel's limit
+    assert config["cleanUrls"] is True
