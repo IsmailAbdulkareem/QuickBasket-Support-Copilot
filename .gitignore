@@ -13,3 +13,6 @@ __pycache__/
 logs/
 
 .DS_Store
+
+# Made by the frontend build
+frontend/public/

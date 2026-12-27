@@ -11,5 +11,5 @@
 
 
 ## Fix: deploy backend and frontend to Vercel from one repo
-- [ ] FIX-1 (V1): Backend and frontend share one root, so Vercel cannot build them as two projects | Files: move `copilot/`, `data/`, `evals/`, `tests/`, `pyproject.toml`, `uv.lock`, `.env.example` to `backend/`; update `README.md`, `AGENTS.md` | Done when: all existing tests pass from `backend/`.
-- [ ] FIX-2 (V4, V5): The live pages cannot reach a backend on another address | Cause: the backend address is fixed in the HTML | Files: `frontend/index.html`, `frontend/staff.html`, `frontend/config.js`, `frontend/vercel.json`, `backend/tests/test_vercel.py` | Done when: the Vercel build writes `BACKEND_URL` into `config.js`, `/staff` opens the staff page, and local use works without the variable.
+- [x] FIX-1 (V1): Backend and frontend share one root, so Vercel cannot build them as two projects | Files: move `copilot/`, `data/`, `evals/`, `tests/`, `pyproject.toml`, `uv.lock`, `.env.example` to `backend/`; update `README.md`, `AGENTS.md` | Done when: all existing tests pass from `backend/`.
+- [x] FIX-2 (V4, V5): The live pages cannot reach a backend on another address | Cause: the backend address is fixed in the HTML | Files: `frontend/index.html`, `frontend/staff.html`, `frontend/config.js`, `frontend/vercel.json`, `backend/tests/test_vercel.py` | Done when: the Vercel build writes `BACKEND_URL` into `config.js`, `/staff` opens the staff page, and local use works without the variable.

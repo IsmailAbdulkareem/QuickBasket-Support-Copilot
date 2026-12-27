@@ -39,6 +39,19 @@ QuickBasket Support Copilot helps support staff look up orders, search the produ
    uv run python -m evals.run_evals
    ```
 
+## Deploy to Vercel
+Import this repo twice in Vercel, as two projects:
+
+| Project | Root Directory | Environment variables |
+|---|---|---|
+| Backend | `backend` | `GROQ_API_KEY`, `MODEL`, `STORE_TODAY`, `REQUESTS_PER_MINUTE` |
+| Frontend | `frontend` | `BACKEND_URL` = the backend link, starting with `https://` |
+
+- Customer page: the frontend link. Staff page: the frontend link + `/staff`.
+- Redeploy after changing a variable.
+- The staff page has no login. Anyone with the backend link can approve refunds, so use made-up data only.
+- Tickets, refunds, chats and logs are not permanent on Vercel.
+
 ## How to run the tests
 All 57 unit tests use `tests/fakes.py` and run offline without any API key or `.env`:
 ```powershell
