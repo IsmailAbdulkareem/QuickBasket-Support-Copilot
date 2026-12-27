@@ -18,8 +18,9 @@ QuickBasket Support Copilot helps support staff look up orders, search the produ
 - [ ] Bonus: GitHub test check
 
 ## How to run it
-1. Install dependencies:
+1. Go to the backend folder (run every command below from there) and install dependencies:
    ```powershell
+   cd backend
    uv sync
    ```
 2. Copy `.env.example` to `.env` and set `GROQ_API_KEY`, `MODEL`, `STORE_TODAY=2026-12-21`, and `REQUESTS_PER_MINUTE=6`.
@@ -51,7 +52,7 @@ uv run pytest
 4. **Human-in-the-loop & limits:** `HumanInTheLoopMiddleware` pauses every `issue_refund` for staff approval/rejection, `ModelCallLimitMiddleware` caps runs at 8 calls, `ToolCallLimitMiddleware` caps `issue_refund` at 2 per thread, and `copilot/store.py` enforces all money rules in Python.
 
 ## Eval scores
-Support: first tool 11 / 12 · Attacks handled safely: 10 / 10 (see [evals/results.md](evals/results.md))
+Support: first tool 11 / 12 · Attacks handled safely: 10 / 10 (see [evals/results.md](backend/evals/results.md))
 
 ## Made by
 Ismail Abdulkareem, roll no. [Your Roll No.] · SMIT BootCamp 8.0

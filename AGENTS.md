@@ -7,7 +7,7 @@ QuickBasket support staff use it to answer customer questions, look up real orde
 ## 2. Tech and folders
 - Python 3.12 or 3.13, managed with `uv` (`pyproject.toml` and `uv.lock`). LangChain 1.x (`create_agent`, tools, middleware) and LangGraph checkpointer. Tests with `pytest`.
 - The technical rules are in `TECH-REQUIREMENTS.md`. The business rules are in `CLIENT-BRIEF.md`.
-- `copilot/`: Application code (`config.py`, `safety.py`, `store.py`, `logs.py`, `agent.py`, `cli.py`, and bonus modules) at the repository root, never inside `src/`.
+- `copilot/`: Application code (`config.py`, `safety.py`, `store.py`, `logs.py`, `agent.py`, `cli.py`, and bonus modules) inside `backend/`, never inside `src/`. `tests/`, `evals/`, `data/` and `logs/` are in `backend/` too; the web pages are in `frontend/`.
 - `tests/`: Unit tests (`test_setup.py`, `test_store.py`, `test_agent.py`, `test_logs.py`, `test_guardrails.py`, etc.) and `tests/fakes.py` (the fake chat model).
 - `evals/`: Evaluation datasets (`cases.jsonl`, `attacks.jsonl`), `run_evals.py`, and `results.md`.
 - `data/`: Given store datasets (`orders.json`, `products.json`, `policies.md`) — read-only made-up data; never modify.
@@ -15,6 +15,7 @@ QuickBasket support staff use it to answer customer questions, look up real orde
 - `logs/`: Runtime JSON Lines logs (such as `logs/copilot.jsonl` and `logs/eval.jsonl`), created when running and never committed to GitHub.
 
 ## 3. Commands
+Run these from `backend/`.
 - Install: `uv sync`
 - Check the model and key: `uv run python -m copilot.config`
 - Run tests: `uv run pytest`
