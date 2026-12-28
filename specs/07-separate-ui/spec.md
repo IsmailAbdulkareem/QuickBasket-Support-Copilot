@@ -42,3 +42,11 @@ QuickBasket's Customer Chat and Staff/Admin Panel should be separate pages so cu
 
 ## 8. Change log
 - v1 (2026-12-19): first version
+
+
+## Vercel deployment (added 2026-12-28)
+- V1: Given one GitHub repo, when it is imported twice in Vercel with Root Directory `backend` and `frontend`, then each builds as its own project.
+- V2: Given the backend project, when Vercel loads `main.py`, then it finds a FastAPI instance named `app`.
+- V3: Given Vercel's read-only project folder, when the backend writes logs, then it writes only to the temp folder. This data is not permanent.
+- V4: Given `BACKEND_URL` is set in the frontend project, when the pages load, then all requests go to that address. If it is missing, the build fails with a clear message. Locally the pages work without it.
+- V5: Given the frontend project, when staff open `/staff`, then the staff page loads.

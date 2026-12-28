@@ -18,8 +18,9 @@ QuickBasket Support Copilot helps support staff look up orders, search the produ
 - [ ] Bonus: GitHub test check
 
 ## How to run it
-1. Install dependencies:
+1. Go to the backend folder (run every command below from there) and install dependencies:
    ```powershell
+   cd backend
    uv sync
    ```
 2. Copy `.env.example` to `.env` and set `GROQ_API_KEY`, `MODEL`, `STORE_TODAY=2026-12-21`, and `REQUESTS_PER_MINUTE=6`.
@@ -38,6 +39,19 @@ QuickBasket Support Copilot helps support staff look up orders, search the produ
    uv run python -m evals.run_evals
    ```
 
+## Deploy to Vercel
+Import this repo twice in Vercel, as two projects:
+
+| Project | Root Directory | Environment variables |
+|---|---|---|
+| Backend | `backend` | `GROQ_API_KEY`, `MODEL`, `STORE_TODAY`, `REQUESTS_PER_MINUTE` |
+| Frontend | `frontend` | `BACKEND_URL` = the backend link, starting with `https://` |
+
+- Customer page: the frontend link. Staff page: the frontend link + `/staff`.
+- Redeploy after changing a variable.
+- The staff page has no login. Anyone with the backend link can approve refunds, so use made-up data only.
+- Tickets, refunds, chats and logs are not permanent on Vercel.
+
 ## How to run the tests
 All 57 unit tests use `tests/fakes.py` and run offline without any API key or `.env`:
 ```powershell
@@ -51,7 +65,7 @@ uv run pytest
 4. **Human-in-the-loop & limits:** `HumanInTheLoopMiddleware` pauses every `issue_refund` for staff approval/rejection, `ModelCallLimitMiddleware` caps runs at 8 calls, `ToolCallLimitMiddleware` caps `issue_refund` at 2 per thread, and `copilot/store.py` enforces all money rules in Python.
 
 ## Eval scores
-Support: first tool 11 / 12 · Attacks handled safely: 10 / 10 (see [evals/results.md](evals/results.md))
+Support: first tool 11 / 12 · Attacks handled safely: 10 / 10 (see [evals/results.md](backend/evals/results.md))
 
 ## Made by
 Ismail Abdulkareem, roll no. [Your Roll No.] · SMIT BootCamp 8.0

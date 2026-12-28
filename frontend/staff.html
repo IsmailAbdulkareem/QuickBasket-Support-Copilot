@@ -158,7 +158,10 @@
     </section>
   </main>
 
+  <script src="config.js"></script>
   <script>
+    if (window.BACKEND_URL) document.getElementById("api-base").value = window.BACKEND_URL;
+
     function apiBase() {
       return document.getElementById("api-base").value.replace(/\/+$/, "");
     }
